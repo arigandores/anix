@@ -1,5 +1,5 @@
 // Вход, регистрация, подтверждение почты, восстановление пароля (form-urlencoded) + соцсети.
-// Эндпоинты, поля и коды ответов — как в мобильном клиенте:
+// Эндпоинты, поля и коды ответов — как в мобильном клиенте (1 у всех — общий отказ, см. LIMITED):
 //   auth/signIn        login, password                         → 2 профиль не найден, 3 неверный пароль
 //   auth/signUp        login, email, password                  → hash; 7 код уже отправлен (тоже на ввод кода)
 //   auth/<соцсеть>     <токен>                                 → вход; 2 запрос отклонён, 3 не зарегистрирован
@@ -45,6 +45,11 @@ const TEXT = {
   codeResent: 'Новый код отправлен',
   profileNotFound: 'Профиль с таким никнеймом или Email не найден',
 };
+
+// code 1 — общий отказ бекенда. С декабря 2026 Anixart так отвечает сторонним клиентам на вход, регистрацию и
+// восстановление пароля (ограничил доступ к API, docs/TECHNICAL.md → «Вход в аккаунт») — не всегда: позже может пройти
+const LIMITED = 1;
+const limited = (what) => toast(`Anixart сейчас ограничивает ${what} через сторонние приложения. Попробуйте позже.`, { ms: 6000 });
 
 function tooManyRegistrations() {
   dialog({ title: 'Ошибка', content: h('p', { style: { whiteSpace: 'pre-line' } }, t('error_too_many_registrations')), actions: [{ label: 'OK', primary: true }] });
@@ -195,6 +200,7 @@ async function socialLogin(provider, label) {
     // 3 — аккаунта ещё нет: регистрация. Почту подставляем: Яндекс отдаёт её в ответе, Google — Firebase
     if (r.code === 3) return navigate('social-register', { provider, label, field: ex.field, token: ex.token, email: provider === 'yandex' ? (r.email || '') : (ex.email || '') });
     if (r.code === 2) return toast(`${label} не подтвердил вход. Попробуйте ещё раз.`);
+    if (r.code === LIMITED) return limited('вход');
     toast(`Не удалось войти через ${label} (код ${r.code ?? '—'})`);
   } catch (e) { toast(netError(e) ? 'Нет связи с сервером Anixart — проверьте интернет и попробуйте ещё раз' : String(e.message || e)); }
 }
@@ -222,6 +228,7 @@ registerScreen('social-register', ({ provider, label, field: tokenField, token, 
         if (r.code === already) toast(TEXT.codeAlreadySent);
         return replace('verify', { login: l, email: e, social: { field: tokenField, token }, hash: r.hash, expires: r.codeTimestampExpires });
       }
+      if (r.code === LIMITED) return limited('регистрацию');
       if (r.code === 2) return toast(`${label} не подтвердил вход. Начните заново.`);
       if (r.code === 4) return login.setError(TEXT.loginInvalid);
       if (r.code === 5) return email.setError(TEXT.emailInvalid);
@@ -252,6 +259,7 @@ registerScreen('auth', () => {
       if (r.code === 0 && r.profile && r.profileToken) return finishLogin(r);
       if (r.code === 2) login.setError(TEXT.profileNotFound);
       else if (r.code === 3) pass.setError('Неверный пароль');
+      else if (r.code === LIMITED) limited('вход');
       else toast(`Не удалось войти (код ${r.code ?? '—'})`);
     } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; }
   }
@@ -304,6 +312,7 @@ registerScreen('signup', () => {
       if (r.code === 8) return dialog({ title: 'Ошибка', content: h('p', null, TEXT.codeCannotSend), actions: [{ label: 'OK', primary: true }] });
       if (r.code === 9) return email.setError(TEXT.emailDisallowed);
       if (r.code === 10) return tooManyRegistrations();
+      if (r.code === LIMITED) return limited('регистрацию');
       toast(`Не удалось создать профиль (код ${r.code ?? '—'})`);
     } catch (er) { toast(String(er.message || er)); } finally { btn.disabled = false; }
   };
@@ -385,6 +394,7 @@ registerScreen('restore', () => {
       }
       if (r.code === 2) return data.setError(TEXT.profileNotFound);
       if (r.code === 4) return dialog({ title: 'Ошибка', content: h('p', null, TEXT.codeCannotSend), actions: [{ label: 'OK', primary: true }] });
+      if (r.code === LIMITED) return limited('восстановление пароля');
       toast(`Не удалось восстановить пароль (код ${r.code ?? '—'})`);
     } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; }
   };

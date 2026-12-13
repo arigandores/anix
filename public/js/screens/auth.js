@@ -47,9 +47,9 @@ const TEXT = {
 };
 
 // code 1 — общий отказ бекенда. С декабря 2026 Anixart так отвечает сторонним клиентам на вход, регистрацию и
-// восстановление пароля (ограничил доступ к API, docs/TECHNICAL.md → «Вход в аккаунт») — не всегда: позже может пройти
+// восстановление пароля (ограничил доступ к API, docs/TECHNICAL.md → «Вход в аккаунт») — не всегда: повтор обычно проходит
 const LIMITED = 1;
-const limited = (what) => toast(`Anixart сейчас ограничивает ${what} через сторонние приложения. Попробуйте позже.`, { ms: 6000 });
+const limited = (what) => toast(`Anixart сейчас ограничивает ${what} через сторонние приложения. Попробуйте ещё раз.`, { ms: 6000 });
 
 function tooManyRegistrations() {
   dialog({ title: 'Ошибка', content: h('p', { style: { whiteSpace: 'pre-line' } }, t('error_too_many_registrations')), actions: [{ label: 'OK', primary: true }] });
